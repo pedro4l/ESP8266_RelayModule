@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1a1a2e">
+  <title>Relay Control - v0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header>
+      <div class="header-left">
+        <button class="menu-btn" onclick="toggleSidebar()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <div class="logo">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          <span>Relay Control</span>
+        </div>
+      </div>
+      <div class="status">
+        <div class="status-dot online" id="statusDot"></div>
+        <span id="statusText">Connecté</span>
+      </div>
+    </header>
+
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          <span>Relay Control</span>
+        </div>
+        <button class="menu-btn" onclick="toggleSidebar()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sidebar-nav">
+        <button class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+          </svg>
+          Tableau de Bord
+        </button>
+        <button class="nav-item" data-page="schedules" onclick="showPage('schedules')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          Planifications
+        </button>
+        <button class="nav-item" data-page="history" onclick="showPage('history')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+          </svg>
+          Historique
+        </button>
+        <button class="nav-item" data-page="settings" onclick="showPage('settings')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          Paramètres
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <div>RelayControl</div>
+        <div id="deviceInfo">ESP8266</div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+      <!-- Dashboard Page -->
+      <div class="page active" id="page-dashboard">
+        <h1 class="page-title">Tableau de Bord</h1>
+        <div class="relay-grid" id="relayGrid"></div>
+        <button class="btn btn-danger btn-block" onclick="allOff()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+          </svg>
+          Tout Éteindre
+        </button>
+      </div>
+
+      <!-- Schedules Page -->
+      <div class="page" id="page-schedules">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h1 class="page-title" style="margin-bottom:0;">Planifications</h1>
+          <button class="btn btn-primary btn-sm" onclick="openScheduleModal()">+ Ajouter</button>
+        </div>
+        <div class="schedule-list" id="scheduleList"></div>
+      </div>
+
+      <!-- History Page -->
+      <div class="page" id="page-history">
+        <h1 class="page-title">Historique</h1>
+        <div class="stats-box" id="statsBox"></div>
+        <div class="history-filters" id="historyFilters"></div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+
+      <!-- Settings Page -->
+      <div class="page" id="page-settings">
+        <h1 class="page-title">Paramètres</h1>
+        <div class="settings-section">
+          <div class="settings-title">Informations Application</div>
+          <div class="settings-row">
+            <span class="settings-label">Nom</span>
+            <span class="settings-value" id="deviceName">RelayControl</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Version</span>
+            <span class="settings-value" id="deviceVersion">1.0.0</span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-title">Temps</div>
+          <div class="settings-row">
+            <span class="settings-label">Heure actuelle</span>
+            <span class="settings-value" id="deviceTime">--:--:--</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Dernière synchro</span>
+            <span class="settings-value" id="lastSync">Jamais</span>
+          </div>
+          <div class="settings-row">
+            <button class="btn btn-secondary btn-sm" onclick="syncTime()">🔄 Synchroniser Maintenant</button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-title">Relais & GPIO</div>
+          <div id="relaysPins"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Schedule Modal -->
+  <div class="modal-overlay" id="scheduleModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="modalTitle">Ajouter Planification</span>
+        <button class="modal-close" onclick="closeScheduleModal()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editingScheduleId" value="">
+        <div class="form-group">
+          <label class="form-label">Relais</label>
+          <select class="form-select" id="scheduleRelay">
+            <option value="0">Relay 1</option>
+            <option value="1">Relay 2</option>
+            <option value="2">Relay 3</option>
+            <option value="3">Relay 4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Heure de début</label>
+          <input type="time" class="form-input" id="scheduleStartTime" value="08:00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Heure de fin</label>
+          <input type="time" class="form-input" id="scheduleEndTime" value="18:00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Jours de la semaine</label>
+          <div class="day-selector" id="daySelector">
+            <button type="button" class="day-btn" data-day="0">Dim</button>
+            <button type="button" class="day-btn active" data-day="1">Lun</button>
+            <button type="button" class="day-btn active" data-day="2">Mar</button>
+            <button type="button" class="day-btn active" data-day="3">Mer</button>
+            <button type="button" class="day-btn active" data-day="4">Jeu</button>
+            <button type="button" class="day-btn active" data-day="5">Ven</button>
+            <button type="button" class="day-btn" data-day="6">Sam</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="scheduleEnabled" checked style="width:auto;">
+            <span>Activer cette planification</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" style="flex:1;" onclick="closeScheduleModal()">Annuler</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="saveSchedule()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1a1a2e">
+  <title>Relay Control</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #1a1a2e;
+      --card: #252540;
+      --border: #3a3a5a;
+      --text: #f0f0f0;
+      --muted: #888;
+      --primary: #667eea;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
+    html, body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .menu-btn {
+      background: none;
+      border: none;
+      color: var(--text);
+      padding: 8px;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+    .menu-btn:hover { background: var(--border); }
+    .logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 18px; }
+    .logo svg { color: var(--primary); }
+    .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+    .status-dot.offline { background: var(--danger); }
+    
+    /* Sidebar */
+    .sidebar-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s;
+    }
+    .sidebar-overlay.open { opacity: 1; visibility: visible; }
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 280px;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      z-index: 101;
+      transform: translateX(-100%);
+      transition: transform 0.3s;
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-nav { flex: 1; padding: 8px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.2s;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+      font-size: 14px;
+    }
+    .nav-item:hover { background: var(--border); color: var(--text); }
+    .nav-item.active { background: var(--primary); color: white; }
+    .sidebar-footer { padding: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+    
+    /* Main Content */
+    main { flex: 1; padding: 16px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-title { font-size: 24px; font-weight: 600; margin-bottom: 16px; }
+    
+    /* Relay Cards */
+    .relay-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+    .relay-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      transition: all 0.3s;
+    }
+    .relay-card.on { border-color: var(--success); box-shadow: 0 0 20px rgba(34, 197, 94, 0.2); }
+    .relay-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .relay-info h3 { font-size: 14px; font-weight: 500; }
+    .relay-info p { font-size: 11px; color: var(--muted); }
+    .relay-led {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #333;
+      transition: all 0.3s;
+    }
+    .relay-led.on { background: var(--success); box-shadow: 0 0 10px var(--success); }
+    .relay-status { display: flex; align-items: center; justify-content: space-between; }
+    .relay-state { font-size: 12px; font-weight: 500; }
+    .relay-state.on { color: var(--success); }
+    .relay-state.off { color: var(--muted); }
+    
+    /* Toggle Switch */
+    .toggle {
+      position: relative;
+      width: 48px;
+      height: 28px;
+      background: #333;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .toggle.on { background: var(--success); }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 24px;
+      height: 24px;
+      background: white;
+      border-radius: 50%;
+      transition: all 0.3s;
+    }
+    .toggle.on::after { transform: translateX(20px); }
+    
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: #5a6fd6; }
+    .btn-secondary { background: var(--border); color: var(--text); }
+    .btn-secondary:hover { background: #4a4a6a; }
+    .btn-block { width: 100%; }
+    .btn-sm { padding: 8px 12px; font-size: 12px; }
+    
+    /* Schedule List */
+    .schedule-list { display: flex; flex-direction: column; gap: 12px; }
+    .schedule-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .schedule-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      cursor: pointer;
+    }
+    .schedule-header:hover { background: rgba(255,255,255,0.05); }
+    .schedule-relay { font-weight: 500; }
+    .schedule-count { font-size: 12px; color: var(--muted); }
+    .schedule-content { padding: 0 16px 16px; display: none; }
+    .schedule-content.open { display: block; }
+    .schedule-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      background: var(--bg);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .schedule-time { font-size: 14px; font-weight: 500; }
+    .schedule-days { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    
+    /* History */
+    .history-filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 8px 16px;
+      border-radius: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .filter-btn.active { background: var(--primary); border-color: var(--primary); }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--card);
+      border-radius: var(--radius);
+      border-left: 3px solid var(--primary);
+    }
+    .history-item.manual { border-left-color: var(--success); }
+    .history-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .history-details { flex: 1; }
+    .history-action { font-size: 14px; font-weight: 500; }
+    .history-meta { font-size: 11px; color: var(--muted); }
+    .history-time { font-size: 11px; color: var(--muted); text-align: right; }
+    
+    /* Stats Box */
+    .stats-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-item {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+    }
+    .stat-value { font-size: 24px; font-weight: 600; color: var(--primary); }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    
+    /* Settings */
+    .settings-section {
+      background: var(--card);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .settings-title {
+      padding: 12px 16px;
+      font-weight: 500;
+      background: rgba(255,255,255,0.05);
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-row:last-child { border-bottom: none; }
+    .settings-label { font-size: 14px; }
+    .settings-value { font-size: 14px; color: var(--muted); }
+    
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 200;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: var(--radius) var(--radius) 0 0;
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.3s;
+    }
+    .modal-overlay.open .modal { transform: translateY(0); }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-weight: 600; }
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 8px;
+    }
+    .modal-body { padding: 16px; }
+    .modal-footer { padding: 16px; border-top: 1px solid var(--border); display: flex; gap: 12px; }
+    
+    /* Form Elements */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 14px; margin-bottom: 8px; }
+    .form-input {
+      width: 100%;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .form-input:focus { outline: none; border-color: var(--primary); }
+    .form-select {
+      width: 100%;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .day-selector { display: flex; gap: 6px; flex-wrap: wrap; }
+    .day-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .day-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+    
+    /* Icons (inline SVG) */
+    .icon { width: 20px; height: 20px; }
+    .icon-sm { width: 16px; height: 16px; }
+    
+    /* Responsive */
+    @media (min-width: 768px) {
+      .relay-grid { grid-template-columns: repeat(4, 1fr); }
+      .stats-box { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header>
+      <div class="header-left">
+        <button class="menu-btn" onclick="toggleSidebar()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <div class="logo">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          <span>Relay Control</span>
+        </div>
+      </div>
+      <div class="status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Connected</span>
+      </div>
+    </header>
+
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          <span>Relay Control</span>
+        </div>
+        <button class="menu-btn" onclick="toggleSidebar()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sidebar-nav">
+        <button class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+          </svg>
+          Dashboard
+        </button>
+        <button class="nav-item" data-page="schedules" onclick="showPage('schedules')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          Schedules
+        </button>
+        <button class="nav-item" data-page="history" onclick="showPage('history')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+          </svg>
+          History
+        </button>
+        <button class="nav-item" data-page="settings" onclick="showPage('settings')">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          Settings
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <div>Device: ESP8266-Relay</div>
+        <div>IP: <span id="deviceIp">192.168.1.100</span></div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+      <!-- Dashboard Page -->
+      <div class="page active" id="page-dashboard">
+        <h1 class="page-title">Dashboard</h1>
+        <div class="relay-grid" id="relayGrid"></div>
+        <button class="btn btn-danger btn-block" onclick="allOff()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+          </svg>
+          All Off
+        </button>
+      </div>
+
+      <!-- Schedules Page -->
+      <div class="page" id="page-schedules">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h1 class="page-title" style="margin-bottom:0;">Schedules</h1>
+          <button class="btn btn-primary btn-sm" onclick="openScheduleModal()">+ Add</button>
+        </div>
+        <div class="schedule-list" id="scheduleList"></div>
+      </div>
+
+      <!-- History Page -->
+      <div class="page" id="page-history">
+        <h1 class="page-title">History</h1>
+        <div class="stats-box" id="statsBox"></div>
+        <div class="history-filters" id="historyFilters"></div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+
+      <!-- Settings Page -->
+      <div class="page" id="page-settings">
+        <h1 class="page-title">Settings</h1>
+        <div class="settings-section">
+          <div class="settings-title">Device Information</div>
+          <div class="settings-row">
+            <span class="settings-label">Device Name</span>
+            <span class="settings-value">ESP8266-Relay</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">IP Address</span>
+            <span class="settings-value" id="settingsIp">192.168.1.100</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">MAC Address</span>
+            <span class="settings-value" id="settingsMac">AA:BB:CC:DD:EE:FF</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Uptime</span>
+            <span class="settings-value" id="settingsUptime">0h 0m</span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-title">Time</div>
+          <div class="settings-row">
+            <span class="settings-label">Device Time</span>
+            <span class="settings-value" id="deviceTime">--:--:--</span>
+          </div>
+          <div class="settings-row">
+            <button class="btn btn-secondary btn-sm" onclick="syncTime()">Sync Time</button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-title">Relay GPIO Pins</div>
+          <div class="settings-row">
+            <span class="settings-label">Relay 1</span>
+            <span class="settings-value">GPIO 5 (D1)</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Relay 2</span>
+            <span class="settings-value">GPIO 4 (D2)</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Relay 3</span>
+            <span class="settings-value">GPIO 0 (D3)</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Relay 4</span>
+            <span class="settings-value">GPIO 2 (D4)</span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-title">About</div>
+          <div class="settings-row">
+            <span class="settings-label">Firmware Version</span>
+            <span class="settings-value">1.0.0</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">Board</span>
+            <span class="settings-value">ESP8266 NodeMCU</span>
+          </div>
+        </div>
+        <button class="btn btn-danger btn-block" style="margin-top:16px;" onclick="rebootDevice()">Reboot Device</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Schedule Modal -->
+  <div class="modal-overlay" id="scheduleModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Add Schedule</span>
+        <button class="modal-close" onclick="closeScheduleModal()">
+          <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Relay</label>
+          <select class="form-select" id="scheduleRelay">
+            <option value="0">Relay 1</option>
+            <option value="1">Relay 2</option>
+            <option value="2">Relay 3</option>
+            <option value="3">Relay 4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Turn ON at</label>
+          <input type="time" class="form-input" id="scheduleOnTime" value="08:00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Turn OFF at</label>
+          <input type="time" class="form-input" id="scheduleOffTime" value="18:00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Days</label>
+          <div class="day-selector" id="daySelector">
+            <button type="button" class="day-btn" data-day="0">Su</button>
+            <button type="button" class="day-btn active" data-day="1">Mo</button>
+            <button type="button" class="day-btn active" data-day="2">Tu</button>
+            <button type="button" class="day-btn active" data-day="3">We</button>
+            <button type="button" class="day-btn active" data-day="4">Th</button>
+            <button type="button" class="day-btn active" data-day="5">Fr</button>
+            <button type="button" class="day-btn" data-day="6">Sa</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" style="flex:1;" onclick="closeScheduleModal()">Cancel</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="saveSchedule()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    var relays = [
+      { id: 0, name: 'Relay 1', state: false, gpio: 5 },
+      { id: 1, name: 'Relay 2', state: false, gpio: 4 },
+      { id: 2, name: 'Relay 3', state: false, gpio: 0 },
+      { id: 3, name: 'Relay 4', state: false, gpio: 2 }
+    ];
+    var schedules = [];
+    var history = [];
+    var historyFilter = 'all';
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+      renderRelays();
+      renderSchedules();
+      renderHistory();
+      initDaySelector();
+      updateDeviceTime();
+      setInterval(updateDeviceTime, 1000);
+      fetchStatus();
+      setInterval(fetchStatus, 5000);
+    });
+
+    // Sidebar
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebarOverlay').classList.toggle('open');
+    }
+
+    // Navigation
+    function showPage(pageName) {
+      document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+      document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+      document.getElementById('page-' + pageName).classList.add('active');
+      document.querySelector('[data-page="' + pageName + '"]').classList.add('active');
+      toggleSidebar();
+    }
+
+    // Render Relays
+    function renderRelays() {
+      var grid = document.getElementById('relayGrid');
+      grid.innerHTML = relays.map(function(r) {
+        return '<div class="relay-card ' + (r.state ? 'on' : '') + '" id="relay-' + r.id + '">' +
+          '<div class="relay-header">' +
+            '<div class="relay-info">' +
+              '<h3>' + r.name + '</h3>' +
+              '<p>GPIO ' + r.gpio + '</p>' +
+            '</div>' +
+            '<div class="relay-led ' + (r.state ? 'on' : '') + '"></div>' +
+          '</div>' +
+          '<div class="relay-status">' +
+            '<span class="relay-state ' + (r.state ? 'on' : 'off') + '">' + (r.state ? 'ON' : 'OFF') + '</span>' +
+            '<div class="toggle ' + (r.state ? 'on' : '') + '" onclick="toggleRelay(' + r.id + ')"></div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    // Toggle Relay
+    function toggleRelay(id) {
+      var relay = relays[id];
+      var newState = !relay.state;
+      fetch('/api/relay?id=' + id + '&state=' + (newState ? '1' : '0'))
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          relays[id].state = data.state;
+          renderRelays();
+          addHistory(id, data.state, 'manual');
+        })
+        .catch(function() {
+          relays[id].state = newState;
+          renderRelays();
+          addHistory(id, newState, 'manual');
+        });
+    }
+
+    // All Off
+    function allOff() {
+      fetch('/api/all-off')
+        .then(function() {
+          relays.forEach(function(r) { r.state = false; });
+          renderRelays();
+        })
+        .catch(function() {
+          relays.forEach(function(r) { r.state = false; });
+          renderRelays();
+        });
+    }
+
+    // Render Schedules
+    function renderSchedules() {
+      var list = document.getElementById('scheduleList');
+      var grouped = {};
+      relays.forEach(function(r) { grouped[r.id] = []; });
+      schedules.forEach(function(s) { grouped[s.relay].push(s); });
+      
+      list.innerHTML = relays.map(function(r) {
+        var items = grouped[r.id];
+        return '<div class="schedule-card">' +
+          '<div class="schedule-header" onclick="toggleScheduleCard(this)">' +
+            '<span class="schedule-relay">' + r.name + '</span>' +
+            '<span class="schedule-count">' + items.length + ' schedule' + (items.length !== 1 ? 's' : '') + '</span>' +
+          '</div>' +
+          '<div class="schedule-content">' +
+            (items.length === 0 ? '<p style="color:var(--muted);font-size:14px;">No schedules configured</p>' :
+            items.map(function(s) {
+              return '<div class="schedule-item">' +
+                '<div>' +
+                  '<div class="schedule-time">' + s.onTime + ' - ' + s.offTime + '</div>' +
+                  '<div class="schedule-days">' + formatDays(s.days) + '</div>' +
+                '</div>' +
+                '<div class="toggle ' + (s.enabled ? 'on' : '') + '" onclick="toggleSchedule(' + s.id + ')"></div>' +
+              '</div>';
+            }).join('')) +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function toggleScheduleCard(el) {
+      el.nextElementSibling.classList.toggle('open');
+    }
+
+    function formatDays(days) {
+      var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      return days.map(function(d) { return names[d]; }).join(', ');
+    }
+
+    function toggleSchedule(id) {
+      var s = schedules.find(function(x) { return x.id === id; });
+      if (s) {
+        s.enabled = !s.enabled;
+        renderSchedules();
+        saveSchedulesToDevice();
+      }
+    }
+
+    // Schedule Modal
+    function openScheduleModal() {
+      document.getElementById('scheduleModal').classList.add('open');
+    }
+
+    function closeScheduleModal() {
+      document.getElementById('scheduleModal').classList.remove('open');
+    }
+
+    function initDaySelector() {
+      document.querySelectorAll('.day-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          btn.classList.toggle('active');
+        });
+      });
+    }
+
+    function saveSchedule() {
+      var relay = parseInt(document.getElementById('scheduleRelay').value);
+      var onTime = document.getElementById('scheduleOnTime').value;
+      var offTime = document.getElementById('scheduleOffTime').value;
+      var days = [];
+      document.querySelectorAll('.day-btn.active').forEach(function(btn) {
+        days.push(parseInt(btn.dataset.day));
+      });
+      
+      schedules.push({
+        id: Date.now(),
+        relay: relay,
+        onTime: onTime,
+        offTime: offTime,
+        days: days,
+        enabled: true
+      });
+      
+      renderSchedules();
+      closeScheduleModal();
+      saveSchedulesToDevice();
+    }
+
+    function saveSchedulesToDevice() {
+      fetch('/api/schedules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(schedules)
+      }).catch(function() {});
+    }
+
+    // History
+    function addHistory(relayId, state, type) {
+      history.unshift({
+        id: Date.now(),
+        relay: relayId,
+        state: state,
+        type: type,
+        time: new Date()
+      });
+      if (history.length > 50) history.pop();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      var stats = { total: 0, auto: 0, manual: 0 };
+      var today = new Date().toDateString();
+      
+      history.forEach(function(h) {
+        if (new Date(h.time).toDateString() === today) {
+          stats.total++;
+          if (h.type === 'auto') stats.auto++;
+          else stats.manual++;
+        }
+      });
+      
+      document.getElementById('statsBox').innerHTML = 
+        '<div class="stat-item"><div class="stat-value">' + stats.total + '</div><div class="stat-label">Today</div></div>' +
+        '<div class="stat-item"><div class="stat-value">' + stats.auto + '</div><div class="stat-label">Auto</div></div>' +
+        '<div class="stat-item"><div class="stat-value">' + stats.manual + '</div><div class="stat-label">Manual</div></div>';
+      
+      document.getElementById('historyFilters').innerHTML = 
+        '<button class="filter-btn ' + (historyFilter === 'all' ? 'active' : '') + '" onclick="setHistoryFilter(\'all\')">All</button>' +
+        '<button class="filter-btn ' + (historyFilter === 'auto' ? 'active' : '') + '" onclick="setHistoryFilter(\'auto\')">Auto</button>' +
+        '<button class="filter-btn ' + (historyFilter === 'manual' ? 'active' : '') + '" onclick="setHistoryFilter(\'manual\')">Manual</button>';
+      
+      var filtered = history.filter(function(h) {
+        return historyFilter === 'all' || h.type === historyFilter;
+      });
+      
+      document.getElementById('historyList').innerHTML = filtered.length === 0 ? 
+        '<p style="text-align:center;color:var(--muted);">No history yet</p>' :
+        filtered.slice(0, 20).map(function(h) {
+          var t = new Date(h.time);
+          return '<div class="history-item ' + h.type + '">' +
+            '<div class="history-icon">' +
+              '<svg class="icon-sm" fill="none" stroke="' + (h.state ? 'var(--success)' : 'var(--danger)') + '" viewBox="0 0 24 24">' +
+                '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>' +
+              '</svg>' +
+            '</div>' +
+            '<div class="history-details">' +
+              '<div class="history-action">' + relays[h.relay].name + ' ' + (h.state ? 'ON' : 'OFF') + '</div>' +
+              '<div class="history-meta">' + (h.type === 'auto' ? 'Scheduled' : 'Manual') + '</div>' +
+            '</div>' +
+            '<div class="history-time">' + t.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + '</div>' +
+          '</div>';
+        }).join('');
+    }
+
+    function setHistoryFilter(filter) {
+      historyFilter = filter;
+      renderHistory();
+    }
+
+    // Settings
+    function updateDeviceTime() {
+      var now = new Date();
+      document.getElementById('deviceTime').textContent = now.toLocaleTimeString();
+    }
+
+    function syncTime() {
+      var now = new Date();
+      fetch('/api/time?t=' + Math.floor(now.getTime() / 1000))
+        .then(function() { alert('Time synchronized'); })
+        .catch(function() { alert('Time synchronized (offline mode)'); });
+    }
+
+    function rebootDevice() {
+      if (confirm('Are you sure you want to reboot the device?')) {
+        fetch('/api/reboot').catch(function() {});
+        alert('Device is rebooting...');
+      }
+    }
+
+    // Fetch Status from ESP8266
+    function fetchStatus() {
+      fetch('/api/status')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          document.getElementById('statusDot').classList.remove('offline');
+          document.getElementById('statusText').textContent = 'Connected';
+          if (data.relays) {
+            data.relays.forEach(function(state, i) {
+              relays[i].state = state;
+            });
+            renderRelays();
+          }
+          if (data.ip) {
+            document.getElementById('deviceIp').textContent = data.ip;
+            document.getElementById('settingsIp').textContent = data.ip;
+          }
+          if (data.mac) {
+            document.getElementById('settingsMac').textContent = data.mac;
+          }
+          if (data.uptime) {
+            var h = Math.floor(data.uptime / 3600);
+            var m = Math.floor((data.uptime % 3600) / 60);
+            document.getElementById('settingsUptime').textContent = h + 'h ' + m + 'm';
+          }
+        })
+        .catch(function() {
+          document.getElementById('statusDot').classList.add('offline');
+          document.getElementById('statusText').textContent = 'Offline';
+        });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+{
+  "device": {
+    "name": "RelayControl",
+    "version": "1.0.0",
+    "timezone": 0
+  },
+  "time": {
+    "syncedAt": 1776102586,
+    "bootTime": 1776102586
+  },
+  "relays": [
+    {
+      "id": 0,
+      "pin": 12,
+      "name": "Relay 1",
+      "enabled": true,
+      "manualState": 0,
+      "schedules": []
+    },
+    {
+      "id": 1,
+      "pin": 13,
+      "name": "Relay 2",
+      "enabled": true,
+      "manualState": 0,
+      "schedules": []
+    },
+    {
+      "id": 2,
+      "pin": 14,
+      "name": "Relay 3",
+      "enabled": true,
+      "manualState": 0,
+      "schedules": []
+    },
+    {
+      "id": 3,
+      "pin": 15,
+      "name": "Relay 4",
+      "enabled": true,
+      "manualState": 0,
+      "schedules": []
+    }
+  ],
+  "logs": [
+    {
+      "timestamp": 1776102624,
+      "relay": 0,
+      "action": "ON",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102624,
+      "relay": 0,
+      "action": "OFF",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102626,
+      "relay": 1,
+      "action": "ON",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102626,
+      "relay": 1,
+      "action": "OFF",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102629,
+      "relay": 1,
+      "action": "ON",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102630,
+      "relay": 2,
+      "action": "ON",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102633,
+      "relay": 0,
+      "action": "OFF",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102633,
+      "relay": 1,
+      "action": "OFF",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102633,
+      "relay": 2,
+      "action": "OFF",
+      "source": "manual"
+    },
+    {
+      "timestamp": 1776102633,
+      "relay": 3,
+      "action": "OFF",
+      "source": "manual"
+    }
+  ]
+}
